@@ -1,0 +1,1 @@
+/usr/bin/cc CMakeFiles/main.dir/src/board.c.o CMakeFiles/main.dir/src/hand_eval.c.o CMakeFiles/main.dir/src/mask_gen.c.o CMakeFiles/main.dir/src/moves.c.o CMakeFiles/main.dir/src/search.c.o CMakeFiles/main.dir/src/zobrist.c.o CMakeFiles/main.dir/src/main.c.o -o /home/superomego/Desktop/code/chessbot/bin/main 

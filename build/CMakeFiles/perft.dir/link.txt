@@ -1,0 +1,1 @@
+/usr/bin/cc CMakeFiles/perft.dir/src/board.c.o CMakeFiles/perft.dir/src/nnue_eval.c.o CMakeFiles/perft.dir/src/mask_gen.c.o CMakeFiles/perft.dir/src/moves.c.o CMakeFiles/perft.dir/src/search.c.o CMakeFiles/perft.dir/src/zobrist.c.o "CMakeFiles/perft.dir/src/nnue-vnni.s.o" CMakeFiles/perft.dir/src/test/perft.c.o -o /home/superomego/Desktop/code/chessbot/bin/vnni/test/perft  -lm 

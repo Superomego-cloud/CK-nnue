@@ -1,0 +1,44 @@
+{
+    "source_dir": "src/",
+    "flags":["-O3", "-march=native", "-mbmi2", "-flto", "-fPIE", "-mavx2"],
+    "flags_debug":["-O0", "-Wall", "-Wextra", "-mbmi2", "-fPIE"],
+    "dependencies": ["board.c", "nnue_eval.c", "mask_gen.c", "moves.c", "search.c", "zobrist.c", "nnue.s"],
+    "executables": {
+        "test": {
+            ".": [
+                {
+                    "fname": "perft"
+                },
+                {
+                    "fname": "perft_divide"
+                },
+                {
+                    "fname": "test_fen"
+                },
+                {
+                    "fname": "test_zobrist"
+                },
+                {
+                    "fname": "test_eval"
+                },
+                {
+                    "fname": "test_qsearch"
+                },
+                {
+                    "fname": "test_search"
+                },
+                {
+                    "fname": "test_search_root"
+                },
+                {
+                    "fname": "test_see"
+                }
+            ]
+        },
+        ".": [
+            {
+                "fname": "uci_main"
+            }
+        ]
+    }
+}

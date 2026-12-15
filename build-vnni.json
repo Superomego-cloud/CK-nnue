@@ -1,0 +1,39 @@
+{
+    "source_dir": "src/",
+    "out_dir": "vnni/",
+    "flags":["-O3", "-march=alderlake", "-mbmi2", "-fPIE", "-mavxvnni", "-mno-avx512f"],
+    "flags_debug":["-O0", "-Wall", "-Wextra", "-mbmi2", "-fPIE"],
+    "dependencies": ["board.c", "nnue_eval.c", "mask_gen.c", "moves.c", "search.c", "zobrist.c", "nnue-vnni.s"],
+    "executables": {
+        "test": {
+            ".": [
+                {
+                    "fname": "perft"
+                },
+                {
+                    "fname": "perft_divide"
+                },
+                {
+                    "fname": "test_fen"
+                },
+                {
+                    "fname": "test_zobrist"
+                },
+                {
+                    "fname": "test_eval"
+                },
+                {
+                    "fname": "test_qsearch"
+                },
+                {
+                    "fname": "test_search"
+                }
+            ]
+        },
+        ".": [
+            {
+                "fname": "uci_main"
+            }
+        ]
+    }
+}
