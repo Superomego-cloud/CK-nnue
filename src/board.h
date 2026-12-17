@@ -12,6 +12,8 @@ void clear_pos(Position *p);
 Position *parse_FEN(char *s);
 void write_FEN(Position *p, FILE *out);
 
+extern int16_t gamephaseInc[8];
+
 static inline void REMOVE_PIECE(Position *p, int SQUARE){
     
     int pc = p->piece_at[SQUARE];
@@ -24,6 +26,7 @@ static inline void REMOVE_PIECE(Position *p, int SQUARE){
     p->occ[ALL] = p->occ[kpc] | p->occ[OTHER(kpc)];
     p->pieces[kp][kpc] &= ~(1ULL << SQUARE);
     p->piece_at[SQUARE] = EMPTY;
+    p->phase -= gamephaseInc[TYPE(pc)];
     dec_eval(p, SQUARE, pc);
     
 }
@@ -40,6 +43,7 @@ static inline void SET_PIECE(Position *p, int SQUARE, int PIECE){
     p->occ[col] |= (1ULL << SQUARE);
     p->occ[ALL] = p->occ[col] | p->occ[OTHER(col)];
     p->piece_at[SQUARE] = PIECE;
+    p->phase += gamephaseInc[TYPE(PIECE)];
     inc_eval(p, SQUARE, PIECE);
 }
 

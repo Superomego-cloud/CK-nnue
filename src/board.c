@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+int16_t gamephaseInc[8] = {0, 0, 1, 1, 2, 4, 0, 0};
 
 Position* gen_pos(){
 
@@ -12,7 +13,6 @@ Position* gen_pos(){
         SET_PIECE(p, 8+i, PAWN);
         SET_PIECE(p, 48+i, PAWN | 8);
     }
-
 
     SET_PIECE(p, 0, ROOK);
     SET_PIECE(p, 7, ROOK);

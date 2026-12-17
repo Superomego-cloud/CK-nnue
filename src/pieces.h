@@ -85,7 +85,6 @@ typedef struct p{
     uint8_t piece_at[64];
     uint8_t col, cstl, sq_enps, drule_cnt;
     uint32_t ply;
-    int16_t mg[2], eg[2];
     int16_t phase, padding[3];
     int16_t acc[2 * 512];
     uint64_t hash_hist[HISTORY_SIZE];

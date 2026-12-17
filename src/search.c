@@ -1,5 +1,5 @@
 #include "moves.h"
-#include "nnue_eval.h" // to be replaced later by nnue_eval.h
+#include "nnue_eval.h"
 #include "search.h"
 
 #include <time.h>
@@ -189,6 +189,8 @@ void score_moves(Position *p, uint16_t *moves, int32_t *score, int cnt, int ply,
     }
 }
 
+#define CONTEMPT -2
+
 int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
 
     ++node_count; ++nodes_since_check;
@@ -200,7 +202,10 @@ int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
     int seen = 0;
     for(uint32_t i = 4; (i <= p->drule_cnt) && i <= p->ply; i += 2){
         if(p->hash_hist[p->ply - i] == p->hash){
-            if(i <= ply || (++seen == 2)) return 0;
+            if(i <= ply || (++seen == 2)){
+                int cont = 2 + CONTEMPT * (p->phase > 24 ? 24 : p->phase);
+                return ply % 2 ? -cont : cont; 
+            } 
         }
     }
 
@@ -267,8 +272,8 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
     ++node_count; ++nodes_since_check;
     if(nodes_since_check > 2047) check_stop();  
 
-    int16_t o_alpha = alpha;
     int legal = 0, chk = in_check(p), is_pv = (beta - alpha) > 1, qmt = 0, mt = 0;
+    int16_t o_alpha = alpha, stat_eval = chk ? 0 : eval(p);
 
     uint64_t zgzw = !(p->pieces[KNIGHT][p->col] | p->pieces[BISHOP][p->col] | 
                     p->pieces[ROOK][p->col]   | p->pieces[QUEEN][p->col]);
@@ -287,12 +292,17 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
     }
     if(search_state.stop) return best;
 
+    // draw check and stop-cond check check
     if(ply > 0){
 
         int seen = 0;
         for(uint32_t i = 4; (i <= p->drule_cnt) && i <= p->ply; i += 2){
             if(p->hash_hist[p->ply - i] == p->hash){
-                if(i <= ply || (++seen == 2)){best.score = 0; return best;}
+                if(i <= ply || (++seen == 2)){
+                    int cont = 2 + CONTEMPT * (p->phase > 24 ? 24 : p->phase);
+                    best.score = ply % 2 ? -cont : cont; 
+                    return best;
+                }
             }
         }
         if(search_state.stop || p->drule_cnt >= 100){
@@ -306,7 +316,7 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
         return best;
     }
 
-    if(!chk && !is_pv && !zgzw && (depth >= 3) && (eval(p) >= beta) && !is_null){
+    if(!chk && !is_pv && !zgzw && (depth >= 3) && (stat_eval >= beta) && !is_null){
         
         make_move_null(p);
         int nd = depth - 1 - (3 + depth/4);
@@ -383,6 +393,11 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
         }
     }
 
+    if (!(ttm && (ttm & CAPTURE)) && !chk && !is_pv && depth <= 6 && (stat_eval >= (beta + (150*depth)))){
+        best.score = (stat_eval + beta)/2;
+        return best;
+    }
+
     uint16_t moves[256];
     int32_t score[256];
 
@@ -408,19 +423,26 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
 
         int gives_check = in_check(p);
         ++mt;
+
+        if(IS_QUIET(moves[i]) && !gives_check && !chk 
+           && alpha < -MATE_THR && best.score > MATE_THR && legal && !is_pv
+           && depth <= 4 && (stat_eval + (150*depth - 50)) <= alpha){
+           
+            unmake_move(p);
+            continue;
+
+        }
+
         Search_result pos;
 
         if(IS_QUIET(moves[i])) qmoves[qmt++] = moves[i];
 
         if(!legal){
             legal = 1;
-            is_pv = 1;
             pos = search(p, depth-1, -beta, -alpha, ply + 1, 0);
             pos.score = -pos.score;
         }
         else{
-            is_pv = 0;
-
             int red = 0, sdepth = depth-1;
             if(depth >= 3 && mt >= 4 &&IS_QUIET(moves[i]) && !chk && 
                score[i] != KILLERS_0 && score[i] != KILLERS_1 && !gives_check){

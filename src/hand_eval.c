@@ -2,7 +2,6 @@
 
 // PeSTO eval from chess programming wiki
 // used to improve the search function for the engine first
-
 int16_t mg_value[8] = {0, 82, 337, 365, 477, 1025, 0, 0};
 int16_t eg_value[8] = {0, 94, 281, 297, 512,  936, 0, 0};
 
@@ -162,7 +161,6 @@ int16_t* eg_pesto_table[8] =
     0
 };
 
-int16_t gamephaseInc[8] = {0, 0, 1, 1, 2, 4, 0, 0};
 int16_t mg_table[16][64];
 int16_t eg_table[16][64];
 
