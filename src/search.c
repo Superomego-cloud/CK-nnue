@@ -31,6 +31,7 @@ uint64_t nodes_since_check;
 uint16_t killers[MAX_PLY][2];
 int32_t history[2][64][64];
 int8_t reduct_factor[64][64];
+int8_t lmp_factor[2][64];
 
 void init_search(){
 
@@ -40,6 +41,11 @@ void init_search(){
 
     for(int i = 1; i < 64; ++i){
         for(int j = 1; j < 64; ++j) reduct_factor[i][j] = (int8_t) (0.99 + log((double)i) * log((double)j)/3.14);
+    }
+
+    for(int i = 0; i < 64; ++i){
+        lmp_factor[1][i] = (3 + i*i);
+        lmp_factor[0][i] = (3 + i*i)/2;
     }
 
     t_table = create_ttable(TTABLE_SIZE_DEFAULT);
@@ -200,6 +206,8 @@ int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
     if(search_state.stop) return 0;
 
     int seen = 0;
+
+    // SECTION_DRAW_CHECK
     for(uint32_t i = 4; (i <= p->drule_cnt) && i <= p->ply; i += 2){
         if(p->hash_hist[p->ply - i] == p->hash){
             if(i <= ply || (++seen == 2)){
@@ -211,12 +219,13 @@ int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
 
     if(p->drule_cnt >= 100) return 0;
 
+
     int16_t best = -INF, legal = 0;
     int chk = in_check(p);
 
+    // SECTION_QSEARCH_END
     if(!chk){
         legal = 1;
-
         best = eval(p);
         if(best >= beta) return best;
         if(best > alpha) alpha = best;
@@ -267,18 +276,9 @@ int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
 
 }
 
+int16_t eval_stack[MAX_PLY + 8];
+
 Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int ply, int is_null){
-
-    ++node_count; ++nodes_since_check;
-    if(nodes_since_check > 2047) check_stop();  
-
-    int legal = 0, chk = in_check(p), is_pv = (beta - alpha) > 1, qmt = 0, mt = 0;
-    int16_t o_alpha = alpha, stat_eval = chk ? 0 : eval(p);
-
-    uint64_t zgzw = !(p->pieces[KNIGHT][p->col] | p->pieces[BISHOP][p->col] | 
-                    p->pieces[ROOK][p->col]   | p->pieces[QUEEN][p->col]);
-
-    if(chk) depth++;
 
     Search_result best;
     best.score = -INF;
@@ -292,7 +292,20 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
     }
     if(search_state.stop) return best;
 
-    // draw check and stop-cond check check
+    int chk = in_check(p), is_pv = (beta - alpha) > 1;
+    if(chk) depth++; // check extension
+    best.depth = depth;
+
+    if(depth <= 0){
+        best.score = qsearch(p, alpha, beta, ply);
+        best.depth = 0;
+        return best;
+    }
+
+    ++node_count; ++nodes_since_check;
+    if(nodes_since_check > 2047) check_stop();  
+
+    // SECTION_DRAW_CHECK
     if(ply > 0){
 
         int seen = 0;
@@ -305,18 +318,60 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
                 }
             }
         }
-        if(search_state.stop || p->drule_cnt >= 100){
+        if(search_state.stop){
             best.score = 0;
             return best;
         }
     }
 
-    if(depth == 0){
-        best.score = qsearch(p, alpha, beta, ply);
+    // SECTION_TT_CUTOFF
+    uint16_t ttm = 0, qmoves[256];
+    Zobrist_entry *tt_h = get_result(t_table, p->hash);
+    if(tt_h){
+        
+        ttm = tt_h->res.move;
+        if(!is_pv && tt_h->res.depth >= depth && ply > 0){
+            Search_result e = tt_h->res;
+            e.score = tt_score_r(e.score, ply);
+
+            if((e.flag == EXACT) ||
+               (tt_h->res.flag == LOWER_BOUND && e.score >= beta) || 
+               (tt_h->res.flag == UPPER_BOUND && e.score <= alpha)){return e;}
+
+        }
+
+    }
+
+    // FLAGS
+    int legal = 0, qmt = 0, mt = 0, improving = 1;
+
+    uint64_t zgzw = !(p->pieces[KNIGHT][p->col] | p->pieces[BISHOP][p->col] | 
+            p->pieces[ROOK][p->col]   | p->pieces[QUEEN][p->col]);
+
+    int16_t o_alpha = alpha, stat_eval = chk ? 0 : eval(p);
+    
+    // eval stack overwrite
+    if(chk) eval_stack[ply] = NO_EVAL;
+    else eval_stack[ply] = stat_eval;
+
+    // SECTION_IMPROVING_FLAG
+    if(chk) improving = 0;
+    else if(ply > 1 && eval_stack[ply-2] != NO_EVAL) improving = (eval_stack[ply-2] < stat_eval);
+    else if(ply > 3 && eval_stack[ply-4] != NO_EVAL) improving = (eval_stack[ply-4] < stat_eval);
+
+    // SECTION_RFP
+    int16_t rfp_margin = 150*depth - (improving ? 100 : 0);
+    
+    if (!(ttm && (FLAG(ttm) & CAPTURE)) && !chk && !is_pv 
+              && depth <= 6 && (stat_eval >= (beta + rfp_margin))
+              && abs(beta) < -MATE_THR){
+        best.score = (stat_eval + beta)/2;
         return best;
     }
 
-    if(!chk && !is_pv && !zgzw && (depth >= 3) && (stat_eval >= beta) && !is_null){
+    // SECTION_NMP
+    if(!chk && !is_pv && !zgzw && (depth >= 3) && (stat_eval >= beta) 
+            && !is_null && abs(beta) < -MATE_THR){
         
         make_move_null(p);
         int nd = depth - 1 - (3 + depth/4);
@@ -333,22 +388,12 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
             return r;
         }
     }
-    uint16_t ttm = 0, qmoves[256];
 
-    Zobrist_entry *tt_h = get_result(t_table, p->hash);
+    if(!ttm && depth > 3) --depth; // IIT, apparently 
+    best.depth = depth;
+
+    // SECTION_TT_SEARCH
     if(tt_h){
-        
-        if(tt_h->res.depth >= depth && ply > 0){
-            Search_result e = tt_h->res;
-            e.score = tt_score_r(e.score, ply);
-
-            if((e.flag == EXACT) ||
-               (tt_h->res.flag == LOWER_BOUND && e.score >= beta) || 
-               (tt_h->res.flag == UPPER_BOUND && e.score <= alpha)){return e;}
-
-        }
-        
-        ttm = tt_h->res.move;
 
         if(ttm && is_pseudolegal(p, ttm)){
             if(make_move(ttm, p)){
@@ -388,14 +433,15 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
                     best.score = tt_score_r(best.score, ply);  
                     return best;
                 }
+
+                ++mt;
        
             }
-        }
-    }
+            else ttm = 0;
 
-    if (!(ttm && (ttm & CAPTURE)) && !chk && !is_pv && depth <= 6 && (stat_eval >= (beta + (150*depth)))){
-        best.score = (stat_eval + beta)/2;
-        return best;
+        }
+        else ttm = 0;
+        
     }
 
     uint16_t moves[256];
@@ -418,24 +464,32 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
         score[i] = score[mxidx];
         score[mxidx] = stmp;
         
-        if(moves[i] == ttm) continue;
+        int qt = IS_QUIET(moves[i]);
+
+        if(ttm && moves[i] == ttm) continue;
         if(!make_move(moves[i], p)) continue;
 
         int gives_check = in_check(p);
         ++mt;
 
-        if(IS_QUIET(moves[i]) && !gives_check && !chk 
+        // SECTION_FP
+        if(qt && !gives_check && !chk 
            && alpha < -MATE_THR && best.score > MATE_THR && legal && !is_pv
-           && depth <= 4 && (stat_eval + (150*depth - 50)) <= alpha){
-           
+           && depth <= 4 && (stat_eval + (150*depth - (improving ? 0 : 50))) <= alpha){
             unmake_move(p);
             continue;
+        }
 
+        if(!is_pv && !chk && legal && depth <= 5 && best.score > MATE_THR 
+            && qt && (qmt > lmp_factor[improving][depth]) && !gives_check){
+            
+            unmake_move(p);
+            continue;
         }
 
         Search_result pos;
 
-        if(IS_QUIET(moves[i])) qmoves[qmt++] = moves[i];
+        if(qt) qmoves[qmt++] = moves[i];
 
         if(!legal){
             legal = 1;
@@ -443,12 +497,17 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
             pos.score = -pos.score;
         }
         else{
+            
+            // SECTION_LMR
             int red = 0, sdepth = depth-1;
-            if(depth >= 3 && mt >= 4 &&IS_QUIET(moves[i]) && !chk && 
+            if(depth >= 3 && mt >= 4 && qt && !chk && 
                score[i] != KILLERS_0 && score[i] != KILLERS_1 && !gives_check){
                 red = reduct_factor[depth > 63 ? 63 : depth][mt > 63 ? 63 : mt];
             }
 
+            if(improving && red > 0) --red;
+            if(is_pv && red > 0) --red;
+            
             sdepth -= red;
             if(sdepth < 1 && red) sdepth = 1;
 
@@ -480,7 +539,7 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
 
         if(best.score >= beta){
 
-            if(IS_QUIET(moves[i])){
+            if(qt){
                 if(killers[ply][0] != best.move){
                     killers[ply][1] = killers[ply][0];
                     killers[ply][0] = best.move;

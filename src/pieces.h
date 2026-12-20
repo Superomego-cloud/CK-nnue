@@ -13,6 +13,17 @@ enum color{
 #define TYPE(x) (x & 0x07)
 #define COLOR(x) (x >> 3)
 
+static const int KING_BUC[] = {
+    12, 12, 14, 14, 15, 15, 13, 13,
+    12, 12, 14, 14, 15, 15, 13, 13,
+     8,  8, 10, 10, 11, 11,  9,  9,
+     8,  8, 10, 10, 11, 11,  9,  9,
+     4,  4,  6,  6,  7,  7,  5,  5,
+     4,  4,  6,  6,  7,  7,  5,  5,
+     0,  0,  2,  2,  3,  3,  1,  1,
+     0,  0,  2,  2,  3,  3,  1,  1
+};
+
 enum type{
     EMPTY=0,
     PAWN,
@@ -71,9 +82,8 @@ enum FLAGS{
 #define FLIP(x) (x ^ 56)
 
 typedef struct ud{
-    int16_t eval;
     uint16_t move;
-    uint8_t captured, castling, sq_enps, drule_cnt;
+    uint8_t bucw, bucb, captured, castling, sq_enps, drule_cnt;
 } Move_rec;
 
 #define HISTORY_SIZE 2048
@@ -85,9 +95,10 @@ typedef struct p{
     uint8_t piece_at[64];
     uint8_t col, cstl, sq_enps, drule_cnt;
     uint32_t ply;
-    int16_t phase, padding[3];
+    int16_t phase, bucw, bucb, padding;
     int16_t acc[2 * 512];
     uint64_t hash_hist[HISTORY_SIZE];
+    int16_t acc_stack[HISTORY_SIZE][2*512];
     Move_rec stack[HISTORY_SIZE];
 
 } Position;

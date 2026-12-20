@@ -40,6 +40,9 @@ Position* gen_pos(){
     p->drule_cnt = p->ply = 0;
     p->sq_enps = NO_SQUARE;
     p->hash = hash_pos(p->piece_at, p->sq_enps, p->cstl, p->col);
+    
+    p->bucw = KING_BUC[4];
+    p->bucb = KING_BUC[FLIP(60)];
     refresh_eval(p);
 
     return p;
@@ -206,7 +209,10 @@ Position *parse_FEN(char *s){
     }
 
     pos->hash = hash_pos(pos->piece_at, pos->sq_enps, pos->cstl, pos->col);
+    pos->bucw = KING_BUC[ctz(pos->pieces[KING][WHITE])];
+    pos->bucb = KING_BUC[FLIP(ctz(pos->pieces[KING][BLACK]))];
     refresh_eval(pos);
+    
     return pos;
 
     fail:

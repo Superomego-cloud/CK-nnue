@@ -1,5 +1,6 @@
 #include "moves.h"
 #include "mask_gen.h"
+#include "nnue_eval.h"
 #include "zobrist.h"
 #include <string.h>
 
@@ -9,9 +10,6 @@ uint64_t knight_masks[64],
          bishop_masks[64],
          pc_mask[2][64];
 
-
-#define PEXT(x, m) (_pext_u64(x, m))
-#define ctz(x) (__builtin_ctzll(x))
 
 #define BISHOP_ATT(sq, occ) bishop_tbl[sq].table[PEXT(occ, bishop_tbl[sq].mask)]
 #define ROOK_ATT(sq, occ) rook_tbl[sq].table[PEXT(occ, rook_tbl[sq].mask)]
@@ -450,53 +448,55 @@ void unmake_move(Position *p){
     p->cstl = umov.castling;
     p->drule_cnt = umov.drule_cnt;
     p->sq_enps = umov.sq_enps;
+    p->bucb = umov.bucb;
+    p->bucw = umov.bucw;
 
     uint16_t move = umov.move;
+    int old_p = p->piece_at[TO(move)];
 
     if((FLAG(move) & 0xE) == CASTLING){
         if(p->col == BLACK){
             if(FLAG(move) == CS_KING){ 
-                REMOVE_PIECE(p, 61);
-                REMOVE_PIECE(p, 62);
-                SET_PIECE(p, 63, ROOK | 8);
+                REMOVE_PIECE_OPP(p, 61);
+                REMOVE_PIECE_OPP(p, 62);
+                SET_PIECE_OPP(p, 63, ROOK | 8);
             }
             else{
-                REMOVE_PIECE(p, 58);
-                REMOVE_PIECE(p, 59);
-                SET_PIECE(p, 56, ROOK | 8);
+                REMOVE_PIECE_OPP(p, 58);
+                REMOVE_PIECE_OPP(p, 59);
+                SET_PIECE_OPP(p, 56, ROOK | 8);
             }
-            SET_PIECE(p, 60, KING | 8);
+            SET_PIECE_OPP(p, 60, KING | 8);
         }
         else{
 
             if(FLAG(move) == CS_KING){
-                REMOVE_PIECE(p, 6);
-                REMOVE_PIECE(p, 5);
-                SET_PIECE(p, 7, ROOK);
+                REMOVE_PIECE_OPP(p, 6);
+                REMOVE_PIECE_OPP(p, 5);
+                SET_PIECE_OPP(p, 7, ROOK);
             }
             else{
-                REMOVE_PIECE(p, 2);
-                REMOVE_PIECE(p, 3);
-                SET_PIECE(p, 0, ROOK);
+                REMOVE_PIECE_OPP(p, 2);
+                REMOVE_PIECE_OPP(p, 3);
+                SET_PIECE_OPP(p, 0, ROOK);
             }
-            SET_PIECE(p, 4, KING);
+            SET_PIECE_OPP(p, 4, KING);
         }
     }
     else{
 
-        int old_p = p->piece_at[TO(move)];
+        REMOVE_PIECE_OPP(p, TO(move));
 
-        REMOVE_PIECE(p, TO(move));
-
-        if(FLAG(move) & CAPTURE) SET_PIECE(p, TO(move), umov.captured);
-        if(FLAG(move) == ENPS) SET_PIECE(p, TO(move) + (p->col == BLACK ? 8 : -8), PAWN | (OTHER(p->col) << 3));
+        if(FLAG(move) & CAPTURE) SET_PIECE_OPP(p, TO(move), umov.captured);
+        if(FLAG(move) == ENPS) SET_PIECE_OPP(p, TO(move) + (p->col == BLACK ? 8 : -8), PAWN | (OTHER(p->col) << 3));
         
-        if(FLAG(move) & PROMOTION) SET_PIECE(p, FROM(move), PAWN | (p->col << 3));
-        else SET_PIECE(p, FROM(move), old_p);
+        if(FLAG(move) & PROMOTION) SET_PIECE_OPP(p, FROM(move), PAWN | (p->col << 3));
+        else SET_PIECE_OPP(p, FROM(move), old_p);
 
     }
 
     p->hash = p->hash_hist[p->ply];
+    memcpy(p->acc, p->acc_stack[p->ply], sizeof(p->acc));
     return;
 
 }
@@ -507,6 +507,7 @@ int make_move(uint16_t move, Position *p){
     old_p = old_pc = EMPTY;
 
     p->hash_hist[p->ply] = p->hash;
+    memcpy(&p->acc_stack[p->ply], p->acc, sizeof(p->acc));
 
     if((FLAG(move) & 0xE) == CASTLING){
         if(p->col == BLACK){
@@ -547,7 +548,9 @@ int make_move(uint16_t move, Position *p){
         else SET_PIECE(p, TO(move), old_p);  
                 
     }
-    
+
+    p->stack[p->ply].bucw = p->bucw;
+    p->stack[p->ply].bucb = p->bucb;
     p->stack[p->ply].captured = old_pc;
     p->stack[p->ply].castling = p->cstl;
     p->stack[p->ply].drule_cnt = p->drule_cnt;
@@ -568,7 +571,7 @@ int make_move(uint16_t move, Position *p){
         else if(TYPE(old_p) == KING || ((FLAG(move) & 0xE) == CASTLING)) 
             p->cstl &= p->col == BLACK ? ~(KING_BLACK | QUEEN_BLACK) : ~(KING_WHITE | QUEEN_WHITE);
     }
-    
+
     if(TYPE(old_p) == PAWN) p->drule_cnt = 0;
     else ++p->drule_cnt;
     
@@ -600,6 +603,19 @@ int make_move(uint16_t move, Position *p){
         return 0;
     }
 
+    if((TYPE(old_p) == KING) || ((FLAG(move) & 0xE) == CASTLING)){
+        int newbuc = KING_BUC[p->col == BLACK ? FLIP(TO(move)) : TO(move)];
+
+        if(p->col == BLACK && newbuc != p->bucb){    
+            p->bucb = newbuc;
+            refresh_acc(p, BLACK);
+        }
+        else if(p->col == WHITE && newbuc != p->bucw){
+            p->bucw = newbuc;
+            refresh_acc(p, WHITE);
+        }   
+    }
+
     p->col ^= 1;
     return 1;
     
@@ -622,6 +638,7 @@ void unmake_move_null(Position *p){
 
 void make_move_null(Position *p){
 
+    memcpy(&p->acc_stack[p->ply], p->acc, sizeof(p->acc));
     p->hash_hist[p->ply] = p->hash;    
     p->stack[p->ply].captured = EMPTY;
     p->stack[p->ply].castling = p->cstl;

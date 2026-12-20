@@ -19,7 +19,8 @@
                     "fname": "test_zobrist"
                 },
                 {
-                    "fname": "test_eval"
+                    "fname": "test_eval",
+                    "debug": "true"
                 },
                 {
                     "fname": "test_qsearch"

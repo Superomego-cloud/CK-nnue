@@ -14,6 +14,9 @@ void init_masks();
 #define TO(x) ((x & (0x3F << 6)) >> 6)
 #define FLAG(x) ((x & (0xF << 12)) >> 12)
 
+#define PEXT(x, m) (_pext_u64(x, m))
+#define ctz(x) (__builtin_ctzll(x))
+
 int in_check(Position *p);
 void move_to_str(uint16_t move, char *buf);
 

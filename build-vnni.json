@@ -20,13 +20,20 @@
                     "fname": "test_zobrist"
                 },
                 {
-                    "fname": "test_eval"
+                    "fname": "test_eval",
+                    "debug": "true"
                 },
                 {
                     "fname": "test_qsearch"
                 },
                 {
                     "fname": "test_search"
+                },
+                {
+                    "fname": "test_search_root"
+                },
+                {
+                    "fname": "test_see"
                 }
             ]
         },
@@ -37,3 +44,4 @@
         ]
     }
 }
+
