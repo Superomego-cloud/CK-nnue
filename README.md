@@ -1,7 +1,6 @@
 # CK-NNUE
 
-ck-nnue (also known as Check Kerr) is an NNUE-based UCI chess bot that I wrote over an arduous
-two-week sprint. The bot's searching optimizations and features were implemented incrementally, over four development versions. Here is an overview of the dev notes:
+ck-nnue (also known as Check Kerr, but has more development names, DM to ask for them) is an NNUE-based UCI chess bot that I wrote over an arduous two-week sprint. The bot's searching optimizations and features were implemented incrementally, over four development versions. Here is an overview of the dev notes:
 
 ## Version 1 (mk. 0):
 
