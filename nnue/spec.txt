@@ -1,9 +1,0 @@
-The network evaluates like so:
-
-output = 0;
-output += crelu(stm_acc[i]) * weight[i];
-output += crelu(nstm_acc[i]) * weight[256+i];
-output += bias;
-output *= SCALE;
-output /= QA * QB;
-

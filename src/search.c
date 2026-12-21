@@ -179,6 +179,7 @@ void score_moves(Position *p, uint16_t *moves, int32_t *score, int cnt, int ply,
 
         if(mv == tt_move) score[i] = TT_MOVE_SCORE;
         else if(FLAG(mv) & CAPTURE){
+            // SECTION_MVV_LVA
             int lva = TYPE(p->piece_at[FROM(mv)]), 
                 mvv = FLAG(mv) == ENPS ? PAWN : TYPE(p->piece_at[TO(mv)]);
             score[i] = values[mvv]*10000 + (1000 - values[lva]);
@@ -195,7 +196,7 @@ void score_moves(Position *p, uint16_t *moves, int32_t *score, int cnt, int ply,
     }
 }
 
-#define CONTEMPT -2
+#define CONTEMPT 2
 
 int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
 
@@ -205,20 +206,15 @@ int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
     if(ply >= MAX_PLY) return eval(p);
     if(search_state.stop) return 0;
 
-    int seen = 0;
+    int seen = 0, cont = 2 + CONTEMPT * (p->phase > 24 ? 24 : p->phase);
 
     // SECTION_DRAW_CHECK
     for(uint32_t i = 4; (i <= p->drule_cnt) && i <= p->ply; i += 2){
         if(p->hash_hist[p->ply - i] == p->hash){
-            if(i <= ply || (++seen == 2)){
-                int cont = 2 + CONTEMPT * (p->phase > 24 ? 24 : p->phase);
-                return ply % 2 ? -cont : cont; 
-            } 
+            if(i <= ply || (++seen == 2)) return (ply % 2 ? cont : -cont); 
         }
     }
-
-    if(p->drule_cnt >= 100) return 0;
-
+    if(p->drule_cnt >= 100) return (ply % 2 ? cont : -cont);
 
     int16_t best = -INF, legal = 0;
     int chk = in_check(p);
@@ -270,7 +266,8 @@ int16_t qsearch(Position *p, int16_t alpha, int16_t beta, int ply){
     
     }
 
-    if(chk && !legal) best = MATED + ply;  
+    if(chk && !legal) best = MATED + ply;
+    if(p->drule_cnt >= 100) return (ply % 2 ? cont : -cont);
     
     return best;
 
@@ -293,7 +290,7 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
     if(search_state.stop) return best;
 
     int chk = in_check(p), is_pv = (beta - alpha) > 1;
-    if(chk) depth++; // check extension
+    if(chk) depth++; // SECTION_CHECK_EXTENSION
     best.depth = depth;
 
     if(depth <= 0){
@@ -306,14 +303,15 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
     if(nodes_since_check > 2047) check_stop();  
 
     // SECTION_DRAW_CHECK
+    int cont = 2 + CONTEMPT * (p->phase > 24 ? 24 : p->phase);
+    
     if(ply > 0){
 
         int seen = 0;
         for(uint32_t i = 4; (i <= p->drule_cnt) && i <= p->ply; i += 2){
             if(p->hash_hist[p->ply - i] == p->hash){
                 if(i <= ply || (++seen == 2)){
-                    int cont = 2 + CONTEMPT * (p->phase > 24 ? 24 : p->phase);
-                    best.score = ply % 2 ? -cont : cont; 
+                    best.score = ply % 2 ? cont : -cont; 
                     return best;
                 }
             }
@@ -322,6 +320,10 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
             best.score = 0;
             return best;
         }
+    }
+    if(p->drule_cnt >= 100){
+        best.score = (ply % 2 ? cont : -cont);
+        return best;
     }
 
     // SECTION_TT_CUTOFF
@@ -389,7 +391,7 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
         }
     }
 
-    if(!ttm && depth > 3) --depth; // IIT, apparently 
+    if(!ttm && depth > 3) --depth; // SECTION_IIR, apparently 
     best.depth = depth;
 
     // SECTION_TT_SEARCH
@@ -480,9 +482,9 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
             continue;
         }
 
+        // SECTION_LMP
         if(!is_pv && !chk && legal && depth <= 5 && best.score > MATE_THR 
             && qt && (qmt > lmp_factor[improving][depth]) && !gives_check){
-            
             unmake_move(p);
             continue;
         }
@@ -511,6 +513,7 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
             sdepth -= red;
             if(sdepth < 1 && red) sdepth = 1;
 
+            // SECTION_PVS
             pos = search(p, sdepth, -alpha-1, -alpha, ply + 1, 0);
             pos.score = -pos.score;
 
@@ -540,11 +543,13 @@ Search_result search(Position *p, int depth, int16_t alpha, int16_t beta, int pl
         if(best.score >= beta){
 
             if(qt){
+                // SECTION_KILLER
                 if(killers[ply][0] != best.move){
                     killers[ply][1] = killers[ply][0];
                     killers[ply][0] = best.move;
                 }
     
+                // SECTION_HIST
                 int32_t bonus = 300*depth - 200; 
                 update_hist(p->col, best.move, bonus);
                 for(int j = 0; j < qmt-1; ++j) update_hist(p->col, qmoves[j], -bonus);
@@ -606,7 +611,8 @@ void uci_search(Position *p, int depth, int ms_soft){
     }
 
     Search_result tmp;
-    
+
+    // SECTION_ITERATIVE_DEEPENING
     for(int i = 0; i <= depth; ++i){
         tmp = search(p, i, -INF, INF, 0, 0);
         if(search_state.stop) break;

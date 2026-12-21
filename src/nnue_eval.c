@@ -92,9 +92,6 @@ void refresh_acc(Position *p, int stm){
 
 }
 
-#define QA 255
-#define QB 64
-
 int16_t eval(Position *p){
 
     int64_t res = nw.ob + 

@@ -1,1 +1,3 @@
 build/
+CMakeLists.txt
+run_bot_remote.sh

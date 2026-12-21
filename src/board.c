@@ -202,7 +202,7 @@ Position *parse_FEN(char *s){
     wc = 0;
 
     for(;*c && *c != ' '; ++c){
-        if(*c >= '0' && *c <= '8'){
+        if(*c >= '0' && *c <= '9'){
             pos->drule_cnt = 10*pos->drule_cnt + (*c - '0');
         }
         else goto fail;

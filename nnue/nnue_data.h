@@ -524552,3 +524552,5 @@ unsigned char nnue_bin[] = {
 };
 
 #define SCALE 193
+#define QA 255
+#define QB 64
