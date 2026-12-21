@@ -104,7 +104,7 @@ moves that are likely to cause a swing in our favor, or that will cause a beta-c
 
 ## Conclusion
 
-I originally (and naïvely) started this project two weeks ago in the hopes that I would be able to quickly make a bot that would allow me to defeat my friend, but it resulted in an interesting product that allowed me to learn a lot about low-level hardware optimization, some game theory (and a fair amount of chess) as well as gave me a bit more footing into the world of Deep Learning and the design of Neural Networks.
+I originally (and naïvely) started this project two weeks ago in the hopes that I would be able to quickly make a bot that would allow me to defeat my friend, but it resulted in an interesting product that allowed me to learn a lot about assembly-level optimizations, some game theory (and a fair amount of chess) as well as gave me a bit more footing into the world of Deep Learning and the design of Neural Networks.
 
 As for the final result, I will be running the bot on lichess over a week (from 20/12/2027 to 27/12/2027) to collect data here -> https://lichess.org/@/ck-nnue/all. 
 
