@@ -58,7 +58,7 @@ moves that are likely to cause a swing in our favor, or that will cause a beta-c
 
 - **NNUE Evaluation:** A recent development in chess programming was the use of neural networks in evaluation, because it allowed for the mapping of more complex, non-linear relationships between piece placement and eval. Implementing this for most chess bots was out of the question until ~2018 when the first **Efficiently-Updateable Neural Network** (abbreviated backwards to NNUE) was implemented for shogi (japanese chess). It was then ported over two years later to stockfish, which is when it resulted in large elo gains. You may be wondering: "don't neural networks require strong parallel computational capabilities to be run, like a strong CPU, iGPU or GPU?" In this case, the design of the NNUE makes it fairly performant and accurate on single-core CPU ressources. 
 
-    The first element of the NNUE's design is "sparse inputs": most neural networks simulate inference by considering ALL neurons in the input layer, this means that the input of the first neuron is fed into all neurons of the output, the input of the second neuron is fed into all neurons of the output... and so on. This is the case because it is expected that all neurons will be active (have a non-zero value), and will thus feed something into the recieving layer. As it turns out, this is not the case for chess bots, who can only convey the information that a piece is present at a given square (active feature), or that it is not (inactive feature). Your input vector will thus be a large binary vector of ones and zeroes. This is where the "sparse" comes in: since there are at most 32 pieces on the board, there will be at most 32 active features in a chess position. It it therefore more efficient to simply sum up the weight vectors of the active features than it is to run the full matrix product (as you will end up multiplying said weights by 0 most of the time and thus not add any input).
+    The first element of the NNUE's design is "sparse inputs": most neural networks simulate inference by considering ALL neurons in the input layer, this means that the input of the first neuron is fed into all neurons of the output, the input of the second neuron is fed into all neurons of the output... and so on. This is the case because it is expected that all neurons will be active (have a non-zero value), and will thus feed something into the recieving layer. As it turns out, this is not the case for chess bots, who can only convey the information that a piece is present at a given square (active feature), or that it is not (inactive feature). Your input vector will thus be a large binary vector of ones and zeroes. This is where the "sparse" comes in: since there are at most 32 pieces on the board, there will be at most 32 active features in a chess position. It is therefore more efficient to simply sum up the weight vectors of the active features than it is to run the full matrix product (as you will end up multiplying said weights by 0 most of the time and thus not add any input).
 
     The second element (which I introduced in the previous version) is incremental updates: because the weights of a piece are either one or zero, to add a piece, all you do is add its weight vector to the hidden layer, and to remove a piece, you just have to subtract its weight vector from the hidden layer. This means, if we have a recording of the state of the hidden layer in a position that is only one move away, we don't need to recalculate its full state, we can just subtract the weight vectors of the pieces that were moved from their original square, and add the weights of the pieces on their current squares. This stored hidden layer is called "the accumulator". NNUEs traditionally keep two accumulators, one for white, which calculates the weight of a piece based on its position on the board, and one for black, which calculates the weight of a piece based on its position but flipped (as in relative to an observer on black's side).
 
@@ -106,7 +106,7 @@ moves that are likely to cause a swing in our favor, or that will cause a beta-c
 
 I originally (and naïvely) started this project two weeks ago in the hopes that I would be able to quickly make a bot that would allow me to defeat my friend, but it resulted in an interesting product that allowed me to learn a lot about assembly-level optimizations, some game theory (and a fair amount of chess) as well as gave me a bit more footing into the world of Deep Learning and the design of Neural Networks.
 
-As for the final result, I will be running the bot on lichess over a week (from 20/12/2027 to 27/12/2027) to collect data here -> https://lichess.org/@/ck-nnue/all. 
+As for the final result, I will be running the bot on lichess over a week (from 20/12/2026 to 27/12/2026) to collect data here -> https://lichess.org/@/ck-nnue/all. 
 
 The version played against is the VNNI optimized version, currently running on an Intel Core I7-14700T on 16GB RAM, using an opening book. 
 
@@ -119,4 +119,15 @@ python comp.py build-vnni.json          # for the AVX-VNNI version (slightly fas
 
 Have fun, and feel free to report any bugs you may find while playing against the bot, or make suggestions, as it is by no means complete. If you want to see my implementations for any of the concepts listed above, each section of interest was marked with a SECTION comment (for example SECTION_NMP for null move pruning), so you can ctrl + F to find any section you like.
 
-Thank you for reading!
+__27/12/2026 UPDATE__:
+
+The bot ended off the week with a rating of **2598** on blitz (peak **2638** at the end of 24/12) and **2649** on bullet (peaking at **2689** at the end of 26/12/2026). I would have hoped for **2600** on blitz and high **2600**/low **2700** on bullet, but for now the results are already an improvement on mk.2 (which ended on **2497** blitz and **2609** bullet).
+
+For the next version (mk.4) I plan on adding some, if not all, of the improvements listed here:
+
+- __Improvement to UCI__: bench command, Make the UCI print the PV in info, have option for TT size
+- __SPSA tuning__: Tuning of history heuristic constants, FP/RFP margins, LMR/LMP coeffs...
+- __NNUE Activation__: Switch from CReLU to SCReLU (requires retraining the NNUE)
+- __Eval optimizations__: Finny tables & Lazy updates
+- __Razoring__: Prunes branch if static_eval < alpha - margin(depth) (for some depth)
+- __Small fixes__: increase buffer size, better check for draw rule
